@@ -76,6 +76,7 @@ function PlayersSection({ id }: PlayersSectionProps) {
     setBusqueda,
     buscar,
     consulta,
+    modoInicial,
     jugadores,
     total,
     pagina,
@@ -146,14 +147,21 @@ function PlayersSection({ id }: PlayersSectionProps) {
 
           {!cargando && !error && consulta !== null && total === 0 && (
             <p className={styles.estado}>
-              No encontramos jugadores para «{consulta}».
+              {modoInicial
+                ? "No encontramos jugadores para la inicial elegida."
+                : `No encontramos jugadores para «${consulta}».`}
             </p>
           )}
 
           {jugadores.length > 0 && (
             <>
               <p className={`${styles.contador} text-body`}>
-                {consulta ? (
+                {modoInicial ? (
+                  <>
+                    <span className="text-metric">{formato(total)}</span>{" "}
+                    jugadores encontrados
+                  </>
+                ) : consulta ? (
                   <>
                     <span className="text-metric">{formato(total)}</span>{" "}
                     jugadores para «{consulta}»

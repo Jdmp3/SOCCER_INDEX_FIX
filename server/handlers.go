@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -81,6 +82,14 @@ type respuestaJugadores struct {
 	Total     int      `json:"total"`
 	Pagina    int      `json:"pagina"`
 	PorPagina int      `json:"porPagina"`
+	Inicial   string   `json:"inicial"`
+}
+
+const alfabetoJugadores = "ABCDEFGHIJKLMNOPQRSTUVWXYZÑ"
+
+func inicialAleatoria() string {
+	letras := []rune(alfabetoJugadores)
+	return string(letras[rand.IntN(len(letras))])
 }
 
 // terminoBusqueda es un token de "q" ya analizado: texto libre o un numero
@@ -119,7 +128,7 @@ func analizarTermino(token string) terminoBusqueda {
 	return t
 }
 
-// rutaJugadores responde GET /api/jugadores?q=&pagina=&porPagina=
+// rutaJugadores responde GET /api/jugadores?q=&inicial=&pagina=&porPagina=
 //
 // La busqueda es texto libre insensible a mayusculas y acentos: cada palabra
 // debe aparecer en algun campo (player_name, positions, country_name,
@@ -130,9 +139,28 @@ func (h *handlersAPI) rutaJugadores() http.HandlerFunc {
 		pagina, porPagina := leerPaginacion(r, jugadoresPorDefecto, jugadoresMaximo)
 		ctx := r.Context()
 
+		q := r.URL.Query()
+		consulta := strings.TrimSpace(q.Get("q"))
+		inicial := strings.ToUpper(strings.TrimSpace(q.Get("inicial")))
+		if _, hayConsulta := q["q"]; !hayConsulta && inicial == "" {
+			inicial = inicialAleatoria()
+		}
+		if consulta != "" {
+			inicial = ""
+		}
+		runasInicial := []rune(inicial)
+		if len(runasInicial) > 1 || (len(runasInicial) == 1 && !strings.ContainsRune(alfabetoJugadores, runasInicial[0])) {
+			escribirJSON(w, http.StatusBadRequest, map[string]string{"error": "inicial invalida"})
+			return
+		}
+
 		var condiciones []string
 		var args []any
-		for _, token := range strings.Fields(r.URL.Query().Get("q")) {
+		if inicial != "" {
+			args = append(args, inicial+"%")
+			condiciones = append(condiciones, fmt.Sprintf("lower(player_name) LIKE lower($%d)", len(args)))
+		}
+		for _, token := range strings.Fields(consulta) {
 			t := analizarTermino(token)
 			if t.evaluarEdad || t.evaluarAltura {
 				var partes []string
@@ -202,6 +230,7 @@ func (h *handlersAPI) rutaJugadores() http.HandlerFunc {
 			Total:     total,
 			Pagina:    pagina,
 			PorPagina: porPagina,
+			Inicial:   inicial,
 		})
 	}
 }

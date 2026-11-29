@@ -3,8 +3,8 @@ import { getTeamInitials } from "./teams";
 /**
  * Buscador de jugadores contra nuestro backend en Go (server/handlers.go).
  *
- * Contrato: GET /api/jugadores?q=&pagina=&porPagina=
- * Respuesta: { players: Jugador[], total, pagina, porPagina }
+ * Contrato: GET /api/jugadores?q=&inicial=&pagina=&porPagina=
+ * Respuesta: { players: Jugador[], total, pagina, porPagina, inicial }
  *
  * La búsqueda es de texto libre: cada palabra debe aparecer en algún campo
  * (nombre, país, liga, equipo o posición) sin importar acentos ni
@@ -33,6 +33,7 @@ export interface RespuestaJugadores {
   total: number;
   pagina: number;
   porPagina: number;
+  inicial: string;
   aviso?: string;
 }
 
@@ -42,6 +43,7 @@ interface RespuestaJugadoresAPI {
   total: number;
   pagina: number;
   porPagina: number;
+  inicial: string;
 }
 
 /** Jugadores por página: el backend acota a 50, nosotros pedimos 20. */
@@ -62,15 +64,17 @@ export function limpiarNombre(nombre: string): string {
 }
 
 export async function fetchJugadores(
-  q: string,
+  q: string | null,
   pagina: number,
   signal?: AbortSignal,
+  inicial?: string | null,
 ): Promise<RespuestaJugadores> {
   const params = new URLSearchParams({
-    q,
     pagina: String(pagina),
     porPagina: String(JUGADORES_POR_PAGINA),
   });
+  if (q !== null) params.set("q", q);
+  if (inicial) params.set("inicial", inicial);
 
   let respuesta: Response;
   try {
@@ -93,6 +97,7 @@ export async function fetchJugadores(
     total: datos.total,
     pagina: datos.pagina,
     porPagina: datos.porPagina,
+    inicial: datos.inicial,
   };
 }
 

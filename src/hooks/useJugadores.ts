@@ -6,6 +6,7 @@ import { JUGADORES_POR_PAGINA, fetchJugadores } from "../services/jugadores";
 interface Resultado {
   consulta: string;
   pagina: number;
+  modoInicial: boolean;
   datos: RespuestaJugadores;
 }
 
@@ -24,20 +25,27 @@ interface Resultado {
  */
 function useJugadores() {
   const [busqueda, setBusqueda] = useState("");
-  // Consulta vacía: el API devuelve la primera página al abrir la sección.
+  // La primera petición omite q para que el backend elija la inicial.
   const [consulta, setConsulta] = useState<string | null>("");
+  const [modoInicial, setModoInicial] = useState(true);
   const [pagina, setPagina] = useState(1);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (consulta === null) return;
+    if (
+      resultado?.consulta === consulta &&
+      resultado.pagina === pagina &&
+      resultado.modoInicial === modoInicial
+    ) return;
 
     const controller = new AbortController();
+    const inicial = modoInicial ? resultado?.datos.inicial : null;
 
-    fetchJugadores(consulta, pagina, controller.signal)
+    fetchJugadores(modoInicial ? null : consulta, pagina, controller.signal, inicial)
       .then((datos) => {
-        setResultado({ consulta, pagina, datos });
+        setResultado({ consulta, pagina, modoInicial, datos });
         setError(null);
       })
       .catch((err: unknown) => {
@@ -46,13 +54,14 @@ function useJugadores() {
       });
 
     return () => controller.abort();
-  }, [consulta, pagina]);
+  }, [consulta, pagina, modoInicial, resultado]);
 
   // Intro en la caja: nueva consulta desde la página 1. Si la consulta y la
   // página no cambian, React no reejecuta el effect y no se repite la petición.
   const buscar = useCallback(() => {
     setError(null);
     setConsulta(busqueda.trim());
+    setModoInicial(false);
     setPagina(1);
   }, [busqueda]);
 
@@ -66,12 +75,13 @@ function useJugadores() {
   // de la misma consulta se sigue viendo la página anterior (atenuada) hasta
   // que llega la nueva.
   const datosDeLaConsulta =
-    resultado !== null && resultado.consulta === consulta;
+    resultado !== null && resultado.consulta === consulta && resultado.modoInicial === modoInicial;
   const cargando =
     consulta !== null &&
     error === null &&
     (resultado === null ||
       resultado.consulta !== consulta ||
+      resultado.modoInicial !== modoInicial ||
       resultado.pagina !== pagina);
 
   const jugadores: Jugador[] = datosDeLaConsulta ? resultado.datos.jugadores : [];
@@ -89,6 +99,7 @@ function useJugadores() {
     setBusqueda,
     buscar,
     consulta,
+    modoInicial,
     jugadores,
     total,
     pagina,
